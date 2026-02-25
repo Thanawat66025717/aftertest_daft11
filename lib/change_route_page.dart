@@ -52,7 +52,7 @@ class _ChangeRoutePageState extends State<ChangeRoutePage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _checkSavedDriverName();
     _listenToBusStatusRealtime();
     _fetchTodaySchedule();
@@ -649,7 +649,6 @@ class _ChangeRoutePageState extends State<ChangeRoutePage>
           tabs: const [
             Tab(icon: Icon(Icons.directions_bus), text: 'จัดการเดินรถ'),
             Tab(icon: Icon(Icons.map), text: 'แผนที่ GPS'),
-            Tab(icon: Icon(Icons.calendar_today), text: 'ตารางวันนี้'),
             Tab(icon: Icon(Icons.history), text: 'ประวัติ'),
           ],
         ),
@@ -661,7 +660,6 @@ class _ChangeRoutePageState extends State<ChangeRoutePage>
               children: [
                 _buildManageTab(routeManager),
                 _buildMapTab(),
-                _buildScheduleTab(),
                 _buildHistoryTab(),
               ],
             ),
@@ -1182,261 +1180,6 @@ class _ChangeRoutePageState extends State<ChangeRoutePage>
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // ─── TAB 3: ตารางเดินรถวันนี้ ─────────────────────────────────────────
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  Widget _buildScheduleTab() {
-    return Column(
-      children: [
-        // Header
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.purple.shade50,
-            border: Border(bottom: BorderSide(color: Colors.purple.shade200)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.calendar_today, color: Colors.purple.shade700),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "ตารางเดินรถวันนี้",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Colors.purple.shade800,
-                    ),
-                  ),
-                  Text(
-                    _formatThaiDate(DateTime.now()),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.purple.shade500,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                onPressed: _fetchTodaySchedule,
-                color: Colors.purple.shade700,
-              ),
-            ],
-          ),
-        ),
-        // List
-        Expanded(
-          child: _isLoadingSchedule
-              ? const Center(child: CircularProgressIndicator())
-              : _todaySchedule.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.event_busy,
-                        size: 80,
-                        color: Colors.grey.shade400,
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        "ไม่มีตารางเดินรถวันนี้",
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                )
-              : StreamBuilder<DatabaseEvent>(
-                  stream: FirebaseDatabase.instance.ref('GPS').onValue,
-                  builder: (context, snapshot) {
-                    Map<String, Map<String, dynamic>> liveData = {};
-                    if (snapshot.hasData &&
-                        snapshot.data?.snapshot.value != null) {
-                      final data = snapshot.data!.snapshot.value;
-                      if (data is Map) {
-                        data.forEach((busId, busData) {
-                          if (busData is Map) {
-                            Map<dynamic, dynamic> driverData = busData;
-                            if (busData.containsKey(busId) &&
-                                busData[busId] is Map) {
-                              driverData = busData[busId];
-                            }
-                            liveData[busId.toString()] = {
-                              'driverName':
-                                  driverData['driverName']?.toString() ?? '',
-                              'lat': busData['lat'],
-                              'lng': busData['lng'],
-                            };
-                          }
-                        });
-                      }
-                    }
-
-                    final entries = _todaySchedule.entries.toList();
-                    entries.sort((a, b) => a.key.compareTo(b.key));
-
-                    return ListView.builder(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: entries.length,
-                      itemBuilder: (context, index) {
-                        final busId = entries[index].key;
-                        final routeId = entries[index].value;
-                        final live = liveData[busId];
-                        final driverName = live?['driverName'] ?? '';
-                        final isActive =
-                            live != null &&
-                            live['lat'] != null &&
-                            live['lng'] != null &&
-                            driverName.isNotEmpty;
-                        final isMine = driverName == _driverName;
-                        final routeColor = _getRouteColor(routeId);
-
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          elevation: isMine ? 4 : 1,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: isMine
-                                ? BorderSide(color: Colors.purple, width: 2)
-                                : BorderSide.none,
-                          ),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            leading: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: routeColor.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: routeColor, width: 2),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.directions_bus,
-                                    color: routeColor,
-                                    size: 20,
-                                  ),
-                                  Text(
-                                    busId.replaceAll('bus_', '#'),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: routeColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            title: Text(
-                              _formatBusName(busId),
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isMine ? Colors.purple : null,
-                              ),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: routeColor,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        _getRouteName(routeId),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (driverName.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      "🧑‍✈️ $driverName${isMine ? ' (คุณ)' : ''}",
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isMine
-                                            ? Colors.purple
-                                            : Colors.grey.shade700,
-                                        fontWeight: isMine
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 14,
-                                  height: 14,
-                                  decoration: BoxDecoration(
-                                    color: isActive
-                                        ? Colors.green
-                                        : Colors.grey,
-                                    shape: BoxShape.circle,
-                                    boxShadow: isActive
-                                        ? [
-                                            BoxShadow(
-                                              color: Colors.green.withValues(
-                                                alpha: 0.5,
-                                              ),
-                                              blurRadius: 6,
-                                              spreadRadius: 2,
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  isActive ? 'LIVE' : 'OFF',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: isActive
-                                        ? Colors.green
-                                        : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
   // ─── TAB 4: ประวัติการทำงาน ────────────────────────────────────────────
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1710,36 +1453,5 @@ class _ChangeRoutePageState extends State<ChangeRoutePage>
         ),
       ),
     );
-  }
-
-  // ─── Helpers ─────────────────────────────────────────────────────────────
-
-  String _formatThaiDate(DateTime dt) {
-    final thaiMonths = [
-      '',
-      'ม.ค.',
-      'ก.พ.',
-      'มี.ค.',
-      'เม.ย.',
-      'พ.ค.',
-      'มิ.ย.',
-      'ก.ค.',
-      'ส.ค.',
-      'ก.ย.',
-      'ต.ค.',
-      'พ.ย.',
-      'ธ.ค.',
-    ];
-    final thaiDays = [
-      '',
-      'จันทร์',
-      'อังคาร',
-      'พุธ',
-      'พฤหัสบดี',
-      'ศุกร์',
-      'เสาร์',
-      'อาทิตย์',
-    ];
-    return "วัน${thaiDays[dt.weekday]} ที่ ${dt.day} ${thaiMonths[dt.month]} ${dt.year + 543}";
   }
 }

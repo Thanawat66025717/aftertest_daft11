@@ -54,6 +54,12 @@
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
     <string>ต้องการเข้าถึงตำแหน่งเพื่อแจ้งเตือนเมื่อรถบัสเข้าใกล้</string>
     
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>location</string>
+        <string>fetch</string>
+        <string>remote-notification</string>
+    </array>
 
 </dict>
 </plist>

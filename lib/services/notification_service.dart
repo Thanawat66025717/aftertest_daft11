@@ -140,6 +140,18 @@ class NotificationService {
     }
   }
 
+  /// สั่นเตือนกรณีฉุกเฉิน (สั่นเป็นจังหวะรัวๆ)
+  static Future<void> vibrateUrgent() async {
+    final hasVibrator = await Vibration.hasVibrator();
+    if (hasVibrator == true) {
+      // สั่น 500ms, เงียบ 200ms, สั่น 500ms, เงียบ 200ms, สั่น 500ms (รวม 3 ครั้ง)
+      await Vibration.vibrate(
+        pattern: [0, 500, 200, 500, 200, 500],
+        intensities: [0, 255, 0, 255, 0, 255],
+      );
+    }
+  }
+
   /// แจ้งเตือนพร้อมสั่น
   static Future<void> alertBusNearby({
     required String busName,

@@ -1085,11 +1085,11 @@ class GlobalLocationService extends ChangeNotifier {
           offRouteBuses.add({'bus': bus, 'dist': snap.dist});
 
           // ALSO Show Local Notification (Alert) - FOR DRIVER (own bus only)
-          // Driver alerts: every 30 seconds for stimulus
+          // Driver alerts: every 15 seconds for stimulus
           if (_isCurrentUserDriver(bus.driverName)) {
             final lastAlert = _lastOffRouteAlert[bus.id];
             if (lastAlert == null ||
-                DateTime.now().difference(lastAlert).inSeconds >= 30) {
+                DateTime.now().difference(lastAlert).inSeconds >= 15) {
               _lastOffRouteAlert[bus.id] = DateTime.now();
               NotificationService.showNotification(
                 id: bus.id.hashCode + 1000,
@@ -1098,8 +1098,13 @@ class GlobalLocationService extends ChangeNotifier {
                     "รถ ${bus.name} เบี่ยงออกจากเส้นทาง ${snap.dist.toStringAsFixed(0)} เมตร กรุณากลับเข้าเส้นทาง",
                 payload: "off_route_driver_${bus.id}",
               );
-              NotificationService.vibrate();
+              NotificationService.vibrateUrgent();
+              debugPrint("📢 Off-route Alert sent to Driver: ${bus.name}");
             }
+          } else {
+            debugPrint(
+              "💡 Bus ${bus.name} is Off-route but current user is NOT the assigned driver: ${bus.driverName}",
+            );
           }
         } else {
           // On-route: Clear alert history
@@ -1116,6 +1121,10 @@ class GlobalLocationService extends ChangeNotifier {
     // Handle aggregated Manager Notification
     if (_isCurrentUserManager()) {
       _handleManagerOffRouteNotification(offRouteBuses);
+    } else if (offRouteBuses.isNotEmpty) {
+      debugPrint(
+        "💡 Detected ${offRouteBuses.length} off-route buses, but current user is NOT a manager.",
+      );
     }
 
     // Update local state for UI dropdown
@@ -1204,11 +1213,21 @@ class GlobalLocationService extends ChangeNotifier {
 
   bool _isCurrentUserManager() {
     final user = FirebaseAuth.instance.currentUser;
-    // Hardcoded list from LoginPage (Ideally should be in a shared config)
-    const managerEmails = ['admin@upbus.com', 'manager@upbus.com'];
-    return user != null &&
+    // Sync with LoginPage emails
+    const managerEmails = [
+      'admin@upbus.com',
+      'manager@upbus.com',
+      'm@upbus.com',
+    ];
+    final isManager =
+        user != null &&
         user.email != null &&
-        managerEmails.contains(user.email);
+        managerEmails.contains(user.email.toString().toLowerCase().trim());
+
+    if (user != null) {
+      debugPrint("👤 Current user: ${user.email}, isManager: $isManager");
+    }
+    return isManager;
   }
 
   /// อัปเดต cached driver name (เรียกหลัง driver บันทึกชื่อใน change_route_page)
